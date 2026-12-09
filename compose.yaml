@@ -1,0 +1,77 @@
+services:
+  # Create a keyfile for the replica set to use. This is required for authentication to be enabled
+  mongo-keyfile-password-init:
+    image: alpine:latest
+    volumes:
+      - mongo-keyfile:/keyfile
+      - mongot-password-file:/pwd
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ ! -f /keyfile/mongo-keyfile ]; then
+          head -c 756 /dev/urandom | base64 | tr -d '\n' > /keyfile/mongo-keyfile
+        fi
+        chmod 400 /keyfile/mongo-keyfile
+        chown 1000:1000 /keyfile/mongo-keyfile
+      - echo "searchpass123" > /pwd/search-password-file
+      - chmod 400 /pwd/search-password-file
+      - chown 1000:1000 /pwd/search-password-file
+
+  # Run mongodb enterprise server
+  mongod:
+    image: quay.io/mongodb/mongodb-enterprise-server:9.0.8-ubi9
+    user: mongod
+    depends_on:
+      mongo-keyfile-password-init:
+        condition: service_completed_successfully
+    volumes:
+      - ./db:/data/db
+      - ./mongod.conf:/etc/mongod.conf
+      - mongo-keyfile:/keyfile
+    ports:
+      - "27017:27017"
+    command:
+      - mongod
+      - "-f"
+      - "/etc/mongod.conf"
+    healthcheck:
+      test: ["CMD", "mongosh", "--host", "localhost", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+  
+  mongod-init:
+    image: quay.io/mongodb/mongodb-enterprise-server:9.0.8-ubi9
+    network_mode: "service:mongod"
+    depends_on:
+      mongod:
+        condition: service_healthy
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password
+      MONGO_INITDB_SEARCH_USERNAME: search-sync-source
+      MONGO_INITDB_SEARCH_PASSWORD: searchpass123
+    command:
+      - "mongosh"
+      - "--host"
+      - "localhost"
+      - "/init-mongo.js"
+    volumes:
+      - ./init-mongo.js:/init-mongo.js
+
+  mongot:
+    image: quay.io/mongodb/mongodb-search:latest
+    depends_on:
+      mongo-keyfile-password-init:
+        condition: service_completed_successfully
+      mongod:
+        condition: service_healthy
+
+networks:
+  mongodb-development:
+    driver: bridge
+    
+volumes:
+  mongo-keyfile:
+  mongot-password-file:
