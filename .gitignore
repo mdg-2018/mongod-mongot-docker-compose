@@ -1,3 +1,4 @@
 db/*
 !db/.placeholder
 publish.sh
+reset.sh

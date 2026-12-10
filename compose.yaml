@@ -16,6 +16,8 @@ services:
         echo "searchpass123" > /pwd/search-password-file
         chmod 400 /pwd/search-password-file
         chown 1000:1000 /pwd/search-password-file
+    networks:
+      - mongodb-development
 
   # Run mongodb enterprise server
   mongod:
@@ -40,6 +42,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 5s
+    networks:
+      - mongodb-development
   
   mongod-init:
     image: quay.io/mongodb/mongodb-enterprise-server:9.0.8-ubi9
@@ -52,7 +56,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: password
       MONGO_INITDB_SEARCH_USERNAME: search-sync-source
       MONGO_INITDB_SEARCH_PASSWORD: searchpass123
-      MONGO_RS_HOST: mongod:27017
+      MONGO_RS_HOST: mongod
     command:
       - "mongosh"
       - "--host"
@@ -73,7 +77,9 @@ services:
     volumes:
       - ./mongot.conf:/mongot-community/config.default.yml
       - mongot-password-file:/mongot-community/password
-
+      - ./mongot-data:/data/mongot
+    networks:
+      - mongodb-development
 
 networks:
   mongodb-development:

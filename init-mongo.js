@@ -5,6 +5,7 @@ const searchUser = process.env.MONGO_INITDB_SEARCH_USERNAME;
 const searchPwd = process.env.MONGO_INITDB_SEARCH_PASSWORD;
 const rsHost = process.env.MONGO_RS_HOST || "localhost:27017";
 
+// Initialize a single-node replica set
 try {
   rs.status();
   print("Replica set already initialized.");
@@ -26,6 +27,7 @@ try {
   }
 }
 
+// Create an admin user with root privileges
 const adminDb = db.getSiblingDB("admin");
 try {
     print("Creating root admin user...");
@@ -39,8 +41,11 @@ try {
   print("Admin user creation failed.");
 }
 
+// Authenticate as the admin user
 adminDb.auth(rootUser, rootPwd);
 
+// Create a search-sync-source user with searchCoordinator privileges
+// mongot will connect to the database as this user
 try {
     print("Creating search-sync-source user...");
   adminDb.createUser({
