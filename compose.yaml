@@ -13,9 +13,9 @@ services:
         fi
         chmod 400 /keyfile/mongo-keyfile
         chown 1000:1000 /keyfile/mongo-keyfile
-      - echo "searchpass123" > /pwd/search-password-file
-      - chmod 400 /pwd/search-password-file
-      - chown 1000:1000 /pwd/search-password-file
+        echo "searchpass123" > /pwd/search-password-file
+        chmod 400 /pwd/search-password-file
+        chown 1000:1000 /pwd/search-password-file
 
   # Run mongodb enterprise server
   mongod:
@@ -52,6 +52,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: password
       MONGO_INITDB_SEARCH_USERNAME: search-sync-source
       MONGO_INITDB_SEARCH_PASSWORD: searchpass123
+      MONGO_RS_HOST: mongod:27017
     command:
       - "mongosh"
       - "--host"
@@ -65,8 +66,14 @@ services:
     depends_on:
       mongo-keyfile-password-init:
         condition: service_completed_successfully
+      mongod-init:
+        condition: service_completed_successfully
       mongod:
         condition: service_healthy
+    volumes:
+      - ./mongot.conf:/mongot-community/config.default.yml
+      - mongot-password-file:/mongot-community/password
+
 
 networks:
   mongodb-development:
